@@ -1,0 +1,8 @@
+# 1. Build the board
+
+!!! note "Coming soon"
+    This page is being written.
+
+## Parts list
+
+## Board revisions
