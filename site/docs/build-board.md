@@ -28,7 +28,7 @@ These come from the v3.0 design files. The names (R1, C6…) are the design's ow
 
 | Ref | Part | Package | What it does |
 |---|---|---|---|
-| U2 | ESP32-S3 module, Waveshare ESP32-S3-Zero footprint | Module | The computer: reads sensors, runs the firmware, Bluetooth |
+| U2 | Waveshare ESP32-S3-Zero | Module | The computer: reads sensors, runs the firmware, Bluetooth |
 | U5 | LM7805 | TO-220 | Makes 5 V from 12 V |
 | U6 | Traco TSR1-2433E | 3 pins | Makes 3.3 V from 12 V |
 | U7 | MCP2562-E-SN | SOIC-8, surface-mount | Talks to the NMEA 2000 network |
@@ -78,6 +78,13 @@ These come from the v3.0 design files. The names (R1, C6…) are the design's ow
     The design files don't say what voltage C1 must handle. It sits on the 12 V line, which
     goes above 14 V when the engine charges the batteries. State the rating to buy.
 
+!!! warning "TODO (owner): ESP32 module"
+    The board's holes match the Waveshare module, but the design file calls the part
+    `ESP32-S3_SUPERMINI`. Confirm which one to buy.
+
+Buy **exactly the Waveshare ESP32-S3-Zero**. Similar modules can have their power pins in
+other places. Before you fit it, check that 5V, GND and 3V3 line up with the board.
+
 ## Solder it
 
 1. Surface-mount parts first: U4, U7, D3, D4.
@@ -88,7 +95,11 @@ These come from the v3.0 design files. The names (R1, C6…) are the design's ow
 6. Terminals and the M12 connector.
 7. The ESP32 module last. Use sockets if you can.
 
-**Before you fit the module**, power the board from 12 V with `J_PWR2` fitted. Measure about
+!!! danger "Check + and − before the first power-up"
+    The board has no protection against swapped power wires. On the circuit board, **M12 pad 5
+    is +12 V** and **pad 4 is ground**. Use a supply that can limit the current, or a small fuse.
+
+**Before you fit the module**, power the board from 12 V with `J_PWR2` fitted and `J_PWR1` open. Measure about
 **12 V on C1, 5 V on C7 and 3.3 V on C8**. If one is wrong, stop and find out why.
 
 ## Jumpers
@@ -97,7 +108,7 @@ These come from the v3.0 design files. The names (R1, C6…) are the design's ow
 |---|---|---|
 | **J_PWR2** | 12 V from the network to the board | Fitted |
 | **J_CAN1** | The 120 Ω terminator R3 across the network lines | **Open** on a normal install |
-| **J_PWR1** | The board's 5 V to the ESP32 module's 5 V pin | See the to-do below |
+| **J_PWR1** | The board's 5 V to the ESP32 module's 5 V pin | Leave open until the to-do below is answered |
 
 !!! danger "Never use USB and NMEA 2000 power together"
     The board and the ESP32 module both make 3.3 V and feed it to the same line. With USB and
@@ -109,7 +120,9 @@ These come from the v3.0 design files. The names (R1, C6…) are the design's ow
     off a T-piece, so it is not an end. An extra terminator can upset every instrument on board.
 
 !!! warning "TODO (owner): J_PWR1"
-    Say whether `J_PWR1` should be fitted in normal use, since the module already gets 3.3 V.
+    Say whether `J_PWR1` should be fitted. With it fitted, the module's own 3.3 V supply and the
+    board's 3.3 V supply run together, even without USB. With USB alone, it also feeds 5 V back
+    into the board's 5 V regulator.
 
 ## Board revisions
 

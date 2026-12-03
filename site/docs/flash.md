@@ -6,6 +6,13 @@ Flashing means copying the software onto the board. You need a USB-C cable.
     Never connect **USB** while the board is on the NMEA 2000 network. The two power supplies
     can damage parts. See [Jumpers](build-board.md#jumpers).
 
+Leave `J_PWR1` open too.
+
+!!! danger "TODO (owner): add the board file"
+    The build needs a file called `esp32-s3-fh4r2.json` that isn't in the project yet. Without
+    it, the upload stops with "Unknown board ID". Add it to the project's `boards` folder before
+    you publish this page.
+
 ## Install the tools
 
 1. Install [Visual Studio Code](https://code.visualstudio.com/).

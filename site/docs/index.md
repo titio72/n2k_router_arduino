@@ -15,7 +15,7 @@ You don't need every sensor. Connect the ones you want and turn on only those.
 
 | Connect this | Get this on the network |
 |---|---|
-| GPS module | Position, speed and course over ground, satellites, time, magnetic variation |
+| GPS module | Position, speed and course over ground, time, magnetic variation |
 | BME280 sensor | Air pressure, humidity, temperature |
 | Victron battery monitor (VE.Direct) | Battery voltage, current, state of charge |
 | Alternator W terminal | Engine RPM and engine hours |
@@ -26,7 +26,7 @@ You don't need every sensor. Connect the ones you want and turn on only those.
 
 - [ ] The **N2K Router board, v3.0**: a bare board you order online, plus the parts you
       solder on it ([parts list](build-board.md#parts-list)).
-- [ ] A **Waveshare ESP32-S3-Zero**-style module, the small computer on the board.
+- [ ] A **Waveshare ESP32-S3-Zero** module, the small computer on the board.
 - [ ] An **NMEA 2000 drop cable** and a free T-piece on your backbone.
 - [ ] The sensors you want to use.
 - [ ] A computer and a USB-C cable, to load the firmware.

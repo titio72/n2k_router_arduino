@@ -17,7 +17,6 @@ NMEA 2000 messages have numbers, called PGNs. The board sends these:
 | 129026 | Course and speed over ground | GPS |
 | 129029 | Detailed GPS position | GPS |
 | 129539 | GPS accuracy | GPS |
-| 129540 | Satellites in view | GPS |
 | 130310 | Water and air temperature, air pressure | Air and water sensors (older message, for Raymarine) |
 | 130311 | Air temperature, humidity, pressure | Air sensor (older message, for Raymarine) |
 | 130312 | Temperature | Air and water sensors |
@@ -75,7 +74,7 @@ read the data without it.
     The engine must be running. Check the W and ground wires.
 
 ??? question "No battery readings"
-    Check that the cable is on the right connector for your firmware:
+    Check that the two wires are on the right connector for your firmware:
     [Battery monitor](wiring.md#battery-monitor-vedirect).
 
 ??? question "The app can't find the board"

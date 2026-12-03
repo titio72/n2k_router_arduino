@@ -26,7 +26,8 @@ The pad numbers are the circuit board's own. They are **not** the pin numbers in
 
 !!! danger "J_LED1 has no resistor"
     `J_LED1` is a connector for an outside power light. It carries **12 V with no resistor**.
-    A plain LED will burn out. Use a light made for 12 V, or add a resistor.
+    A plain LED will burn out. Use a light made for 12 V, or add a resistor. Pin 1 is +12 V and
+    pin 2 is ground. It has power even with `J_PWR2` off.
 
 ## GPS and air sensor
 
@@ -55,11 +56,25 @@ The connector depends on the firmware you load:
 | Pin | Signal |
 |---|---|
 | 1 | Ground |
-| 2 | 3.3 V: leave unconnected for a battery monitor |
+| 2 | 3.3 V: **leave empty** for a battery monitor |
 | 3 | `J_UART1`: GPIO1. `J_AUX1`: GPIO7. The board receives here |
 | 4 | `J_UART1`: GPIO2. `J_AUX1`: GPIO8. The board sends here |
 
 The table's receive and send directions are for the battery monitor.
+
+!!! danger "Never plug in a ready-made VE.Direct cable"
+    It fits, but the pins are different. Victron's pin 4 is **Power +**, and here pin 4 goes to
+    the ESP32. A ready-made cable can destroy the board.
+
+Connect only two wires:
+
+| Victron VE.Direct pin | Connector on this board |
+|---|---|
+| 1 (ground) | Pin 1 |
+| 3 (TX, sends) | Pin 3 |
+
+Leave Victron's pins 2 and 4, and this board's pins 2 and 4, empty. The board only listens.
+Don't connect a Victron solar charger: some send 5 V signals.
 
 !!! warning "TODO (owner): VE.Direct"
     Confirm which Victron models work and that their signal is 3.3 V. A 5 V signal could
@@ -91,6 +106,10 @@ The terminals are named after wire colours:
 | `J_T1` | Brown | 3.3 V |
 | `J_T2` | White | Temperature |
 
+!!! danger "Do not swap the red and brown wires"
+    `J_STW3` (red) is 5 V and `J_T1` (brown) is 3.3 V. Feeding the temperature sensor from 5 V
+    can send too much voltage to the ESP32, above all if the sensor wires touch.
+
 The firmware expects a paddle that gives 4.8 pulses per second for each knot, and a 10 kΩ
 temperature sensor.
 
@@ -101,7 +120,8 @@ temperature sensor.
 !!! warning "TODO (owner): sea temperature reads too high"
     The v3.0 board feeds this sensor from 3.3 V with a 10 kΩ resistor, but the firmware
     calculates with 5 V and 4.7 kΩ. By calculation, water at 10 °C would show as about 14 °C,
-    and 20 °C as about 22 °C. Fix the firmware, or confirm the board's values.
+    and 20 °C as about 22 °C. Above about 29 °C it reads too low instead. Fix the firmware, or
+    confirm the board's values.
 
 ## Where to put it
 

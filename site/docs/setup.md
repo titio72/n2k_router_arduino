@@ -74,7 +74,8 @@ Rules for the table:
 like STW Alpha.
 
 !!! warning "TODO (owner): sea temperature reads too high"
-    By calculation, the v3.0 board shows warmer water than the real temperature. See
+    By calculation, the v3.0 board reads too high below about 29 °C and too low above it. **Sea
+    Temp Adj.** can't fix this at every temperature. See
     [Install and wire](wiring.md#paddle-wheel-and-water-temperature).
 
 ## 7. Other settings

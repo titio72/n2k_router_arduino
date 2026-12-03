@@ -23,7 +23,7 @@ through a CAN chip, which talks to the network.
 Every sensor is optional. Each one has its own switch in the app:
 
 - **GPS** and **BME280** share a two-wire connection called I2C.
-- **The battery monitor** sends text messages over a Victron VE.Direct cable.
+- **The battery monitor** sends text messages from its VE.Direct port.
 - **The alternator's W terminal** gives pulses that speed up with the engine. The board
   turns them into RPM and counts engine hours. An optocoupler keeps the alternator
   circuit electrically separate from the rest of the board.
