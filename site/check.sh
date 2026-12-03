@@ -14,4 +14,7 @@ site/.venv/bin/pip install -q -r site/requirements.txt
 site/.venv/bin/mkdocs build --strict -f site/mkdocs.yml 2>&1 | { grep -vE '^INFO' || true; }
 ! find site/site -path '*superpowers*' | grep -q . || fail "internal docs/superpowers published"
 ! grep -rqi 'coming soon' site/docs || [ "${ALLOW_STUBS:-0}" = 1 ] || fail "a page is still a stub"
+# board and wiring pages
+for s in '!!! danger' USB J_PWR1 J_PWR2 J_CAN1 TSR1-2433E; do need build-board.md "$s"; done
+for s in reverse-polarity J_LED1 resistor esp32-s3-3-0 esp32-s3-gps-uart-3-0 'engine off' 'TODO (owner)' 'reads too high'; do need wiring.md "$s"; done
 echo "ALL CHECKS PASSED"
