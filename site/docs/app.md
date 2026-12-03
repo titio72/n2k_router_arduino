@@ -2,3 +2,5 @@
 
 !!! note "Coming soon"
     This page is being written.
+
+## Pair your phone
