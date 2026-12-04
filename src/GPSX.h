@@ -31,7 +31,9 @@ private:
     bool enabled;
     unsigned long last_read_time;
 
-    int count_sent;
+    unsigned long next_low_freq_time; // micros() of the next 1 Hz burst, 0 = send with the next PVT
+    unsigned long stats_time;   // micros() of the last dumpStats, to measure the PVT rate
+    uint16_t stats_serial;      // data.serial at the last dumpStats
     bool cache_ok;
     HardwareSerial *serial_port;
     int rx_pin;
@@ -44,8 +46,10 @@ private:
     bool loadFix();
     bool loadSats();
     bool loadPVT();
+    bool isLowFrequencyDue(unsigned long micros);
     bool connectSerial();
     void configureGNSS();
+    void setNavigationRate();
 };
 #endif
 

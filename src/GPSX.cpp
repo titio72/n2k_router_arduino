@@ -15,8 +15,8 @@
 static WMM_Tinier myDeclination;
 static bool WMM_init = false;
 
-const int HIG_LOW_FREQ_RATIO = 10;         // manage a low freq event every 10 high freq events
-const int NAVIGATION_DATA_FREQUENCY = 10; // Hz
+const int NAVIGATION_DATA_FREQUENCY = 10;               // Hz, PVT epochs: rapid update PGNs (position, COG/SOG)
+const unsigned long LOW_FREQUENCY_PERIOD_USEC = 1000000; // 1 Hz PGNs (GNSS position/status, variation, time)
 
 const int GPS_SERIAL_SPEED = 57600; // Default speed for GPS serial port
 
@@ -133,7 +133,7 @@ bool GPSX::loadPVT()
 }
 
 GPSX::GPSX(HardwareSerial *serial, int rx, int tx) : enabled(false), last_read_time(0),
-                                                     count_sent(0), myGNSS(), cache_ok(false),
+                                                     next_low_freq_time(0), stats_time(0), stats_serial(0), myGNSS(), cache_ok(false),
                                                      serial_port(serial), rx_pin(rx), tx_pin(tx)
 
 {
@@ -143,10 +143,27 @@ GPSX::~GPSX()
 {
 }
 
+/**
+ * The 1 Hz PGNs go out with the first PVT after each 1 s tick, independently of how many PVTs were received
+ * (a missed epoch does not stretch the period). The next tick is advanced by exactly one period, not reset to
+ * now, so the sending delay of each burst does not accumulate; after a long gap (GPS just enabled) it resyncs.
+ */
+bool GPSX::isLowFrequencyDue(unsigned long micros)
+{
+    if (next_low_freq_time != 0 && (long)(micros - next_low_freq_time) < 0)
+        return false;
+    next_low_freq_time += LOW_FREQUENCY_PERIOD_USEC;
+    if (next_low_freq_time == LOW_FREQUENCY_PERIOD_USEC || (long)(micros - next_low_freq_time) >= 0)
+        next_low_freq_time = micros + LOW_FREQUENCY_PERIOD_USEC; // first burst or more than a period behind
+    return true;
+}
+
 void GPSX::manageLowFrequency(unsigned long micros, Context &ctx)
 {
-    if (cache_ok && count_sent == 0)
+    if (cache_ok && isLowFrequencyDue(micros))
     {
+        // DOP is auto-reported with every epoch (setAutoDOP in enable): this reads the cached message, no poll.
+        // A polled getDOP() blocked the loop waiting for the answer, losing PVT epochs (10 Hz PGNs at ~9.5 Hz).
         if (myGNSS.getDOP()) {
             data.hdop = myGNSS.getHorizontalDOP() / 100.0;
             data.vdop = myGNSS.getVerticalDOP() / 100.0;
@@ -196,8 +213,6 @@ void GPSX::manageHighFrequency(unsigned long micros, Context &ctx)
 {
     ctx.n2k.sendCOGSOG(data.sog, data.cog, 0xFF);
     ctx.n2k.sendPosition(data.latitude_signed, data.longitude_signed);
-    count_sent++;
-    count_sent %= HIG_LOW_FREQ_RATIO;
 }
 
 void GPSX::loop(unsigned long micros, Context &ctx)
@@ -305,6 +320,14 @@ void GPSX::configureGNSS()
     myGNSS.setDynamicModel(DYN_MODEL_SEA);
 }
 
+// Sets NAVIGATION_DATA_FREQUENCY and logs what the module accepted (it may NAK or cap the rate)
+void GPSX::setNavigationRate()
+{
+    bool ok = myGNSS.setNavigationFrequency(NAVIGATION_DATA_FREQUENCY);
+    Log::tracex(GPS_LOG_TAG, "Enabling", "Nav rate set {%d} Hz ack {%d} -> meas {%d} ms nav {%d} cycles",
+                NAVIGATION_DATA_FREQUENCY, ok, myGNSS.getMeasurementRate(), myGNSS.getNavigationRate());
+}
+
 void GPSX::enable(Context &ctx)
 {
     if (!enabled)
@@ -313,16 +336,16 @@ void GPSX::enable(Context &ctx)
         {
             Log::tracex(GPS_LOG_TAG, "Enabling", "Type {%s}", "I2C");
             TwoWire &wire = *TwoWireProvider::get_two_wire();
-            bool _enabled = myGNSS.begin(wire, 0x1e /*0x42*/, 1100U, false);
+            bool _enabled = myGNSS.begin(wire, 0x42, 1100U, false);
             if (_enabled)
             {
                 configureGNSS();
                 myGNSS.setI2COutput(COM_TYPE_UBX); // Set the I2C port to output UBX only (turn off NMEA noise)
-                myGNSS.setNavigationFrequency(NAVIGATION_DATA_FREQUENCY);
+                setNavigationRate();
                 myGNSS.setI2CpollingWait(2);
                 myGNSS.setI2CTransactionSize(128);
                 myGNSS.setAutoPVT(true);
-                myGNSS.setAutoDOP(true);
+                myGNSS.setAutoDOP(true); // cached, read at 1 Hz without polling (a poll blocks the loop and loses PVT epochs)
                 myGNSS.setAutoNAVSAT(false);
             }
             enabled = _enabled;
@@ -338,9 +361,9 @@ void GPSX::enable(Context &ctx)
                 configureGNSS();
                 myGNSS.setUART2Output(COM_TYPE_UBX); // Set the port to output UBX only (turn off NMEA noise)
                 myGNSS.setUART1Output(COM_TYPE_UBX); // Set the port to output UBX only (turn off NMEA noise)
-                myGNSS.setNavigationFrequency(NAVIGATION_DATA_FREQUENCY);
+                setNavigationRate();
                 myGNSS.setAutoPVT(true);
-                myGNSS.setAutoDOP(true);
+                myGNSS.setAutoDOP(true);     // cached, read at 1 Hz without polling (a poll blocks the loop and loses PVT epochs)
                 myGNSS.setAutoNAVSAT(false); // no point in doing this automatically, since we only read NAVSAT at low frequency, we can read them on demand on the loop when needed
             }
             enabled = _enabled;
@@ -364,6 +387,13 @@ void GPSX::dumpStats()
 {
     if (enabled)
     {
+        unsigned long now = micros();
+        if (stats_time != 0 && now != stats_time)
+        {
+            Log::tracex(GPS_LOG_TAG, "Stats", "PVT rate {%.2f} Hz", (uint16_t)(data.serial - stats_serial) * 1000000.0 / (now - stats_time));
+        }
+        stats_time = now;
+        stats_serial = data.serial;
         Log::tracex(GPS_LOG_TAG, "Stats", "UTC {%s} Pos {%.4f %.4f} SOG {%.2f} COG {%.2f} Sats {%d/%d} hDOP {%.2f} pDOP {%.2f} Fix {%d}",
                     time_to_ISO(data.gps_unix_time, data.gps_unix_time_ms),
                     data.latitude_signed, data.longitude_signed, data.sog, data.cog,
