@@ -45,6 +45,7 @@ private:
     bool loadSats();
     bool loadPVT();
     bool connectSerial();
+    void configureGNSS();
 };
 #endif
 

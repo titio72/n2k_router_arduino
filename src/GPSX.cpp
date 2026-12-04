@@ -273,6 +273,38 @@ bool GPSX::connectSerial()
     return false;
 }
 
+// Sets one constellation on/off; returns true if the module had to be changed.
+// Checking first avoids a GNSS restart (and a flash write) on every boot.
+static bool set_gnss(SFE_UBLOX_GNSS &gnss, sfe_ublox_gnss_ids_e id, bool on)
+{
+    if (gnss.isGNSSenabled(id) == on)
+        return false;
+    return gnss.enableGNSS(on, id);
+}
+
+/**
+ * Constellations and platform model, for a boat in open sky on an M8N.
+ * GPS + Galileo only: an M8 sustains NAVIGATION_DATA_FREQUENCY (10 Hz) with at most two major constellations, both
+ * are CDMA on L1 (no inter-frequency bias) and BeiDou/GLONASS add little over the Mediterranean.
+ * SBAS (EGNOS) and QZSS are augmentations, not extra constellations: left as they are.
+ * DYN_MODEL_SEA assumes zero vertical velocity at sea level, which tightens position and SOG/COG.
+ */
+void GPSX::configureGNSS()
+{
+    bool changed = false;
+    changed |= set_gnss(myGNSS, SFE_UBLOX_GNSS_ID_GPS, true);
+    changed |= set_gnss(myGNSS, SFE_UBLOX_GNSS_ID_GALILEO, true);
+    changed |= set_gnss(myGNSS, SFE_UBLOX_GNSS_ID_GLONASS, false);
+    changed |= set_gnss(myGNSS, SFE_UBLOX_GNSS_ID_BEIDOU, false);
+    if (changed)
+    {
+        Log::tracex(GPS_LOG_TAG, "Enabling", "Constellations changed: GPS+Galileo");
+        myGNSS.saveConfiguration(); // survive a power cycle
+        delay(1000);                // the module restarts its GNSS engine after a CFG-GNSS change
+    }
+    myGNSS.setDynamicModel(DYN_MODEL_SEA);
+}
+
 void GPSX::enable(Context &ctx)
 {
     if (!enabled)
@@ -280,13 +312,17 @@ void GPSX::enable(Context &ctx)
         if (serial_port == nullptr)
         {
             Log::tracex(GPS_LOG_TAG, "Enabling", "Type {%s}", "I2C");
-            bool _enabled = myGNSS.begin(*TwoWireProvider::get_two_wire(), 0x42, 1100U, false);
+            TwoWire &wire = *TwoWireProvider::get_two_wire();
+            bool _enabled = myGNSS.begin(wire, 0x1e /*0x42*/, 1100U, false);
             if (_enabled)
             {
+                configureGNSS();
                 myGNSS.setI2COutput(COM_TYPE_UBX); // Set the I2C port to output UBX only (turn off NMEA noise)
                 myGNSS.setNavigationFrequency(NAVIGATION_DATA_FREQUENCY);
+                myGNSS.setI2CpollingWait(2);
+                myGNSS.setI2CTransactionSize(128);
                 myGNSS.setAutoPVT(true);
-                myGNSS.setAutoDOP(false);
+                myGNSS.setAutoDOP(true);
                 myGNSS.setAutoNAVSAT(false);
             }
             enabled = _enabled;
@@ -299,11 +335,12 @@ void GPSX::enable(Context &ctx)
 
             if (_enabled)
             {
+                configureGNSS();
                 myGNSS.setUART2Output(COM_TYPE_UBX); // Set the port to output UBX only (turn off NMEA noise)
                 myGNSS.setUART1Output(COM_TYPE_UBX); // Set the port to output UBX only (turn off NMEA noise)
                 myGNSS.setNavigationFrequency(NAVIGATION_DATA_FREQUENCY);
                 myGNSS.setAutoPVT(true);
-                myGNSS.setAutoDOP(false);    // no point in doing this automatically, since we only read DOP values at low frequency, we can read them on demand on the loop when needed
+                myGNSS.setAutoDOP(true);
                 myGNSS.setAutoNAVSAT(false); // no point in doing this automatically, since we only read NAVSAT at low frequency, we can read them on demand on the loop when needed
             }
             enabled = _enabled;

@@ -6,6 +6,7 @@
 #include <Utils.h>
 #include <Log.h>
 #include <N2K.h>
+#include <TwoWireProvider.h>
 
 #include "N2K_router.h"
 #include "Context.h"
@@ -260,6 +261,7 @@ void _setup()
   setCpuFrequencyMhz(160);
   uint32_t f1 = getCpuFrequencyMhz();
 
+  TwoWireProvider::clock = 200000; // Set I2C clock to 200 kHz
 
   #if DO_LOGGER == 1
   Serial.begin(115200);
