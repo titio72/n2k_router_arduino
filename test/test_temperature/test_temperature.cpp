@@ -115,10 +115,34 @@ void test_water_temperature_out_of_range_sample_is_rejected(void)
     MockConfiguration conf;
     WaterTemperature wt(WATER_TEMP_PIN);
     WaterData data;
-    WaterTemperature::set_mock_millivolts(4900); // r ~ 100 ohm: far hotter than 70 C
+    WaterTemperature::set_mock_millivolts(3000); // r = 1k ohm: about 85 C, hotter than 70 C
     wt.read_data(data, conf);
     TEST_ASSERT_EQUAL_INT(TEMP_ERROR_NO_SIGNAL, data.temperature_error);
     TEST_ASSERT_TRUE(isnan(data.temperature));
+    WaterTemperature::set_mock_millivolts(1650);
+}
+
+// PCB v3.0/v4.0: NTC from 3.3V to the ADC pin, 10k from the ADC pin to GND.
+void test_water_temperature_conversion_matches_pcb_divider(void)
+{
+    MockConfiguration conf; // alpha 1, adjustment 1
+    WaterTemperature wt(WATER_TEMP_PIN);
+    WaterData data;
+
+    WaterTemperature::set_mock_millivolts(1650); // half the rail: NTC = 10k -> 25 C
+    wt.read_data(data, conf);
+    TEST_ASSERT_EQUAL_INT(TEMP_ERROR_OK, data.temperature_error);
+    TEST_ASSERT_DOUBLE_WITHIN(0.05, 25.0, data.temperature);
+
+    WaterTemperature wt2(WATER_TEMP_PIN);
+    WaterTemperature::set_mock_millivolts(1558); // NTC = 11.18k -> 22.5 C
+    wt2.read_data(data, conf);
+    TEST_ASSERT_DOUBLE_WITHIN(0.1, 22.5, data.temperature);
+
+    WaterTemperature::set_mock_millivolts(3300); // at the rail: shorted sensor
+    wt2.read_data(data, conf);
+    TEST_ASSERT_EQUAL_INT(TEMP_ERROR_NO_SIGNAL, data.temperature_error);
+
     WaterTemperature::set_mock_millivolts(1650);
 }
 
@@ -132,6 +156,7 @@ int main()
     RUN_TEST(test_water_temperature_applies_configured_alpha);
     RUN_TEST(test_water_temperature_fault_does_not_poison_the_filter);
     RUN_TEST(test_water_temperature_out_of_range_sample_is_rejected);
+    RUN_TEST(test_water_temperature_conversion_matches_pcb_divider);
 
     return UNITY_END();
 }

@@ -21,12 +21,17 @@ void WaterTemperature::set_mock_millivolts(int mv) { mock_millivolts = mv; }
 
 #define WATER_TEMP_PERIOD 1000000L // Period for temperature reading
 
-// NTC Thermistor Configuration
-const float SERIES_RESISTOR = 4700; // series resistor in ohms
-const float NTC_NOMINAL_R = 10000;  // NTC resistance at 25°C
-const float NTC_NOMINAL_T = 25;     // Nominal temperature (25°C)
-const float NTC_BETA = 3950;        // Beta coefficient (typical for 10k NTC)
-const float REF_VOLTAGE = 5.0;      // Reference voltage (check the PCB!!!!)
+// NTC Thermistor Configuration. The PCB wires the NTC from the supply rail (brown) to the ADC pin
+// (white), with SERIES_RESISTOR (R2) from the ADC pin to GND. The rail is 3.3V on PCB v3.0/v4.0 and
+// 5V on v2.0: set WATER_TEMP_REF_VOLTAGE per board in platformio.ini.
+#ifndef WATER_TEMP_REF_VOLTAGE
+#define WATER_TEMP_REF_VOLTAGE 3.3
+#endif
+const float SERIES_RESISTOR = 10000; // R2, ADC pin to GND, in ohms
+const float NTC_NOMINAL_R = 10000;   // NTC resistance at 25°C
+const float NTC_NOMINAL_T = 25;      // Nominal temperature (25°C)
+const float NTC_BETA = 3950;         // Beta coefficient (typical for 10k NTC)
+const float REF_VOLTAGE = WATER_TEMP_REF_VOLTAGE; // NTC supply rail
 
 const double CELSIUS_OFFSET = 273.15;
 
@@ -105,12 +110,44 @@ void WaterTemperature::loop(unsigned long now_micros, Context &ctx)
     }
 }
 
+// A single ESP32 ADC read is noisy (tens of mV, plus spikes coupled from the paddle-wheel pulses
+// sharing the cable); near 20C 10mV is about 0.3C. Take a burst of samples and average the middle
+// half (trimmed mean) so one reading is stable without relying on the EMA filter.
+#define NTC_SAMPLES 32
+
+static double read_ntc_millivolts(int pin)
+{
+    int samples[NTC_SAMPLES];
+    for (int i = 0; i < NTC_SAMPLES; i++)
+    {
+        int mv = analogReadMilliVolts(pin);
+        // insertion sort, n is small
+        int j = i;
+        while (j > 0 && samples[j - 1] > mv)
+        {
+            samples[j] = samples[j - 1];
+            j--;
+        }
+        samples[j] = mv;
+    }
+    const int lo = NTC_SAMPLES / 4;
+    const int hi = NTC_SAMPLES - NTC_SAMPLES / 4;
+    long sum = 0;
+    for (int i = lo; i < hi; i++)
+        sum += samples[i];
+    return (double)sum / (hi - lo);
+}
+
 double read_ntc(int pin, double &r, double &v)
 {
-    v = (double)analogReadMilliVolts(pin) / 1000.0; // in volts
+    v = read_ntc_millivolts(pin) / 1000.0; // in volts
 
-    // Calculate NTC resistance using voltage divider formula
-    // Vout = Vref * R_ntc / (R_series + R_ntc)
+    // NTC on the high side: Vout = Vref * R_series / (R_series + R_ntc)
+    if (v <= 0.0 || v >= REF_VOLTAGE)
+    {
+        r = NAN; // open (0V) or shorted (rail) sensor
+        return NAN;
+    }
     r = SERIES_RESISTOR * (REF_VOLTAGE - v) / v;
 
     // Use Steinhart-Hart equation to calculate temperature

@@ -140,6 +140,7 @@ Hardware features are selected via preprocessor defines set per environment in `
 | `DO_LOGGER` | 0/1 (default 1) | Serial logging compiled in; the `use_logger` service flag switches it on/off at runtime (also applied at boot: a stored "off" silences the device until re-enabled with the `S` command) |
 | `GPS_UBLOX_LIB` | 2 (default) / 3 | SparkFun u-blox GNSS v2 library (legacy UBX-CFG, M8) / v3 library (CFG-VALSET, M10). The two libraries clash, so the GNSS lib is not in `[env].lib_deps`: each env adds `${common.gnss_v2}` or `${common.gnss_v3}` |
 | `RESET_PIN` | GPIO / -1 (default) | Push button to GND, hold `RESET_HOLD_USEC` (2 s) to reboot (`ResetButton`) |
+| `WATER_TEMP_REF_VOLTAGE` | volts (default 3.3) | Rail feeding the sea-temp NTC (NTC rail -> ADC pin, 10k ADC pin -> GND): 3.3 on PCB v3.0/v4.0, 5.0 on v2.0 |
 | `NATIVE` | defined | Desktop build (suppresses Arduino/ESP32 headers) |
 
 All pin assignments (`CAN_TX_PIN`, `ENGINE_RPM_PIN`, `DHT_PIN`, etc.) are also defines, never hardcoded in source.
