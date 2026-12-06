@@ -4,6 +4,7 @@
 #include "Conf.h"
 #include <Log.h>
 #include <limits>
+#include <math.h>
 
 static const char *BLE_LOG_TAG = "BLX";
 
@@ -108,7 +109,7 @@ static inline T to_int(double value, double factor, T invalid_value)
   return (T)v;
 }
 
-#define BUFFER_LAYOUT_VERSION 13
+#define BUFFER_LAYOUT_VERSION 14
 
 void fill_buffer(ByteBuffer &buffer, Context &ctx)
 {
@@ -141,7 +142,7 @@ void fill_buffer(ByteBuffer &buffer, Context &ctx)
   const int16_t _water_temp = to_int(data_cache.water_data.temperature, 10.0, INVALID_16);
   const uint32_t _stw_adjustment = to_int(conf.get_stw_paddle_adjustment(), 100.0, INVALID_U32);
   const uint32_t _stw_alpha = to_int(conf.get_stw_paddle_alpha(), 100.0, INVALID_U32);
-  const uint32_t _sea_temp_adjustment = to_int(conf.get_sea_temp_adjustment(), 100.0, INVALID_U32);
+  const int32_t _sea_temp_offset = (int32_t)lround(conf.get_sea_temp_offset() * 100.0); // degrees C x100, signed
   const uint32_t _sea_temp_alpha = to_int(conf.get_sea_temp_alpha(), 100.0, INVALID_U32);
   const uint16_t _battery_capacity = conf.get_batter_capacity();
   const uint8_t _ble_passkey_default = conf.is_ble_passkey_default() ? 1 : 0;
@@ -179,7 +180,7 @@ void fill_buffer(ByteBuffer &buffer, Context &ctx)
       << _water_temp  // 2 62
       << _stw_adjustment      // 4 66
       << _stw_alpha           // 4 70
-      << _sea_temp_adjustment // 4 74
+      << _sea_temp_offset     // 4 74
       << _sea_temp_alpha      // 4 78 
       << _battery_capacity    // 2 80
       << _ble_passkey_default  // 1 81

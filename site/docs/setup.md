@@ -70,13 +70,10 @@ Rules for the table:
 
 ## 6. Water temperature
 
-**Sea Temp Adj.** multiplies the temperature. 1.00 means no change. **Sea Temp Alpha** works
-like STW Alpha.
-
-!!! warning "TODO (owner): sea temperature reads too high"
-    By calculation, the v3.0 board reads too high below about 29 °C and too low above it. **Sea
-    Temp Adj.** can't fix this at every temperature. See
-    [Install and wire](wiring.md#paddle-wheel-and-water-temperature).
+**Sea Temp Adj.** is added to the temperature, in °C: 0.00 means no change. To set it, put a
+good thermometer in the water next to the sensor and enter the difference. For example, if the
+board shows 18.6 °C and the water is 18.0 °C, enter -0.60. The range is -10 to +10 °C.
+**Sea Temp Alpha** works like STW Alpha.
 
 ## 7. Other settings
 

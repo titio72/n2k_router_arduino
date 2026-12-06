@@ -187,6 +187,8 @@ void WaterTemperature::read_data(WaterData &data, Configuration &conf)
     double alpha = conf.get_sea_temp_alpha();
     temperature = alpha * temp_celsius + (1.0 - alpha) * temperature;
 
-    data.temperature = temperature * conf.get_sea_temp_adjustment();
+    // NTC part/resistor/rail tolerances shift the reading by a nearly constant amount over the sea
+    // temperature range, so the calibration is an offset in degrees C, not a factor.
+    data.temperature = temperature + conf.get_sea_temp_offset();
     data.temperature_error = TEMP_ERROR_OK;
 }

@@ -490,6 +490,19 @@ int Configuration::init()
             Log::tracex(CONF_LOG_TAG, "Init", "Failed to load configuration from persistence");
             return CONFIG_RES_EEPROM_FAIL;
         }
+        if (conf.conf_version == CONF_VERSION_SEA_TEMP_FACTOR)
+        {
+            // Same layout, but the sea temp field held a x100 factor (100 = 1.0): a factor can't be
+            // turned into an offset, so start from no offset and keep every other setting.
+            Log::tracex(CONF_LOG_TAG, "Init", "Migrating configuration: sea temp factor -> offset");
+            conf.conf_version = CONF_VERSION;
+            conf.sea_temp_offset = 0;
+            if (!persistence->save_configuration(conf))
+            {
+                Log::tracex(CONF_LOG_TAG, "Init", "Failed to save migrated configuration to persistence");
+                return CONFIG_RES_EEPROM_FAIL;
+            }
+        }
         if (conf.conf_version != CONF_VERSION)
         {
             Log::tracex(CONF_LOG_TAG, "Init", "Conf version check failed - start with defaults");
@@ -649,9 +662,9 @@ double Configuration::get_stw_paddle_alpha() const
     return (double)(conf.stw_paddle_alpha) / STW_PADDLE_ALPHA_SCALE;
 }
 
-double Configuration::get_sea_temp_adjustment() const
+double Configuration::get_sea_temp_offset() const
 {
-    return (double)(conf.sea_temp_adjustment) / SEA_TEMP_ADJUSTMENT_SCALE;
+    return (double)(conf.sea_temp_offset) / SEA_TEMP_OFFSET_SCALE;
 }
 
 double Configuration::get_stw_paddle_adjustment() const
@@ -671,9 +684,9 @@ bool Configuration::save_stw_paddle_alpha(double a)
     SAVE_CONF
 }
 
-bool Configuration::save_sea_temp_adjustment(double a)
+bool Configuration::save_sea_temp_offset(double offset_c)
 {
-    conf.sea_temp_adjustment = to_fixed<uint16_t>(a, SEA_TEMP_ADJUSTMENT_SCALE);
+    conf.sea_temp_offset = to_fixed<int16_t>(offset_c, SEA_TEMP_OFFSET_SCALE);
     SAVE_CONF
 }
 

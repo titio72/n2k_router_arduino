@@ -121,7 +121,7 @@ Several tasks run at once: the Arduino loop task (all agents), the N2K task (cor
 
 ### Configuration (src/Conf.h)
 
-Persisted to EEPROM as a versioned `Conf` struct (`CONF_VERSION = 0x06`). Feature flags are stored as bitfields in `N2KServices` (serialized as `uint16_t`). All `save_*()` methods write through to EEPROM immediately.
+Persisted to EEPROM as a versioned `Conf` struct (`CONF_VERSION = 0x07`). A stored version other than the current one resets to defaults, except 0x06, which is migrated in place: same layout, but its sea temp field held a x100 factor, so only that field is reset (to a 0 offset). Feature flags are stored as bitfields in `N2KServices` (serialized as `uint16_t`). All `save_*()` methods write through to EEPROM immediately.
 
 The STW paddle calibration table (`StwCalibration`, `src/StwCalibration.h`: up to `STW_TABLE_MAX_POINTS` = 5 raw-speed -> true-speed points, both in knots) is not part of `Conf`: like the BLE passkey it lives in NVS (namespace `n2krouter`, key `stw_cal`) through `StwCalibrationPersistence`, and is only touched by the loop task. `Configuration::get_stw_speed(hz)` is the single Hz -> knots conversion used by `SpeedThroughWater`. It first computes the raw speed `hz / STW_DEFAULT_HZ_PER_KN` (4.8 Hz = 1 kn); with the `use_stw_table` service (bit 11) on it returns `table.speed(raw)` (piecewise linear from an implicit (0,0) point, last slope extrapolated above the top point, empty table = identity), ignoring the `s` adjustment factor; with it off it returns `raw * adjustment`. Table points are `raw_kn -> kn`, both in (0, 50]; the NVS blob is version 2 (a version 1 blob, which held Hz -> kn points, reads as an empty table).
 
@@ -159,7 +159,7 @@ All pin assignments (`CAN_TX_PIN`, `ENGINE_RPM_PIN`, `DHT_PIN`, etc.) are also d
 | `t` | Tachometer adjustment factor (×100) |
 | `s` | STW paddle adjustment factor (×100) |
 | `a` | STW paddle alpha filter (×100) |
-| `w` | Sea temp adjustment factor (×100) |
+| `w` | Sea temp offset in °C, signed hundredths (e.g. `w-85` = -0.85 °C), -1000..1000; added to the NTC reading (NTC/resistor/rail tolerances shift it by a near-constant amount, so it is an offset, not a factor) |
 | `x` | Sea temp alpha filter (×100) |
 | `h` | Heartbeat (no-op, resets BLE inactivity timer) |
 | `P` | Change BLE pairing passkey (6 digits, 100000-999999) |
@@ -169,7 +169,7 @@ All pin assignments (`CAN_TX_PIN`, `ENGINE_RPM_PIN`, `DHT_PIN`, etc.) are also d
 
 The STW table only affects speed when the `use_stw_table` service flag (bit 11 of the `S` bitmask, services string is 12 chars) is on; flag off keeps the old `s` factor behaviour. Table edits are saved to NVS immediately and take effect within one loop iteration.
 
-The BLE `data` blob is layout version 13 (`BUFFER_LAYOUT_VERSION`), 114 bytes: the STW table follows the existing fields as a count byte at `BUFFER_OFFSET_STW_TABLE_COUNT` (93) and then always 5 fixed slots at `BUFFER_OFFSET_STW_TABLE` (94..113), each `uint16 raw100, uint16 kn100` (raw speed and calibrated speed in knots x100); slots past the count are zero, so the layout never changes with the number of points.
+The BLE `data` blob is layout version 14 (`BUFFER_LAYOUT_VERSION`), 114 bytes. Since version 14 the 4 bytes at `BUFFER_OFFSET_SEA_TEMP_OFFSET` (70) are the sea temp offset as a signed `int32`, °C x100 (up to 13 they were the unsigned x100 factor). The STW table follows the existing fields as a count byte at `BUFFER_OFFSET_STW_TABLE_COUNT` (93) and then always 5 fixed slots at `BUFFER_OFFSET_STW_TABLE` (94..113), each `uint16 raw100, uint16 kn100` (raw speed and calibrated speed in knots x100); slots past the count are zero, so the layout never changes with the number of points.
 
 Pairing: every device ships with the same factory-default passkey, `BLE_PASSKEY_FACTORY_DEFAULT` (666666) in `src/Conf.h` - Victron-style, the app should prompt the user to change it (`P` command) the first time they connect. The passkey is persisted in NVS (`Configuration::save_ble_passkey()`/`get_ble_passkey()`); `Configuration::is_ble_passkey_default()` tells the app whether it's still the factory value, surfaced as a flag byte in the BLE data blob (`BUFFER_OFFSET_BLE_PASSKEY_DEFAULT`) so the UI can prompt for a change. A `P` command takes effect immediately, without a reboot (`BLEConf::loop()` pushes passkey changes to the BLE stack via `BTInterface::change_passkey()`); already-paired phones are unaffected since the passkey only matters during initial pairing. 0 means no passkey (BLE writes open, native/test builds only). Writing to the `conf`/`command` characteristics requires an encrypted, MITM-authenticated (passkey) link; reads stay open. Heartbeats go to a separate `heartbeat` characteristic (`BLE_HEARTBEAT_UUID`) that is writable without pairing and only resets the inactivity timer (`h` on `command` still works for paired clients). Any number of clients can pair (`CONFIG_BT_NIMBLE_MAX_BONDS=10`).
 
