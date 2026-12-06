@@ -452,34 +452,64 @@ void test_command_lowercase_t_empty_string(void)
     TEST_ASSERT_EQUAL_INT(0, conf.save_rpm_adjustment_calls);
 }
 
-// ============== Tests: Command 'w' (Sea Temp Adjustment) ==============
+// ============== Tests: Command 'w' (Sea Temp Offset, hundredths of a degree C) ==============
 
-void test_command_lowercase_w_sea_temp_adjustment(void)
+void test_command_lowercase_w_sea_temp_offset(void)
 {
     MOCK_CONTEXT_TEST
 
-    CommandHandler::on_command('w', "250", conf, engineHours, data); // ratio 2.50
+    CommandHandler::on_command('w', "250", conf, engineHours, data); // +2.50 C
 
-    TEST_ASSERT_EQUAL_INT(1, conf.save_sea_temp_adjustment_calls);
-    TEST_ASSERT_DOUBLE_WITHIN(0.01, 2.5, conf.get_sea_temp_adjustment());
+    TEST_ASSERT_EQUAL_INT(1, conf.save_sea_temp_offset_calls);
+    TEST_ASSERT_DOUBLE_WITHIN(0.001, 2.5, conf.get_sea_temp_offset());
 }
 
-void test_command_lowercase_w_zero_rejected(void)
+void test_command_lowercase_w_negative_offset(void)
 {
     MOCK_CONTEXT_TEST
+
+    CommandHandler::on_command('w', "-85", conf, engineHours, data); // -0.85 C
+
+    TEST_ASSERT_EQUAL_INT(1, conf.save_sea_temp_offset_calls);
+    TEST_ASSERT_DOUBLE_WITHIN(0.001, -0.85, conf.get_sea_temp_offset());
+}
+
+void test_command_lowercase_w_zero_clears_offset(void)
+{
+    MOCK_CONTEXT_TEST
+    conf.save_sea_temp_offset(1.0);
 
     CommandHandler::on_command('w', "0", conf, engineHours, data);
 
-    TEST_ASSERT_EQUAL_INT(0, conf.save_sea_temp_adjustment_calls);
+    TEST_ASSERT_DOUBLE_WITHIN(0.001, 0.0, conf.get_sea_temp_offset());
 }
 
-void test_command_lowercase_w_negative_rejected(void)
+void test_command_lowercase_w_limits(void)
 {
     MOCK_CONTEXT_TEST
 
-    CommandHandler::on_command('w', "-100", conf, engineHours, data);
+    CommandHandler::on_command('w', "1000", conf, engineHours, data);  // +10.00 C, accepted
+    TEST_ASSERT_DOUBLE_WITHIN(0.001, 10.0, conf.get_sea_temp_offset());
+    CommandHandler::on_command('w', "-1000", conf, engineHours, data); // -10.00 C, accepted
+    TEST_ASSERT_DOUBLE_WITHIN(0.001, -10.0, conf.get_sea_temp_offset());
+    conf.reset_call_counts();
 
-    TEST_ASSERT_EQUAL_INT(0, conf.save_sea_temp_adjustment_calls);
+    CommandHandler::on_command('w', "1001", conf, engineHours, data);
+    CommandHandler::on_command('w', "-1001", conf, engineHours, data);
+
+    TEST_ASSERT_EQUAL_INT(0, conf.save_sea_temp_offset_calls);
+    TEST_ASSERT_DOUBLE_WITHIN(0.001, -10.0, conf.get_sea_temp_offset());
+}
+
+void test_command_lowercase_w_invalid_rejected(void)
+{
+    MOCK_CONTEXT_TEST
+
+    CommandHandler::on_command('w', "", conf, engineHours, data);
+    CommandHandler::on_command('w', "abc", conf, engineHours, data);
+    CommandHandler::on_command('w', "12x", conf, engineHours, data);
+
+    TEST_ASSERT_EQUAL_INT(0, conf.save_sea_temp_offset_calls);
 }
 
 // ============== Tests: Command 'x' (Sea Temp Alpha) ==============
@@ -723,15 +753,15 @@ void test_alpha_above_one_is_rejected(void)
 void test_adjustment_saves_clamp_instead_of_overflowing(void)
 {
     MOCK_CONTEXT_TEST
-    // rpm adjustment is int16 x100, the others uint16 x100
+    // rpm adjustment and sea temp offset are int16 x100, the others uint16 x100
     conf.save_rpm_adjustment(1.0e6);
     TEST_ASSERT_DOUBLE_WITHIN(0.001, 327.67, conf.get_rpm_adjustment());
     conf.save_rpm_adjustment(-1.0e6);
     TEST_ASSERT_DOUBLE_WITHIN(0.001, -327.68, conf.get_rpm_adjustment());
     conf.save_stw_paddle_adjustment(1.0e6);
     TEST_ASSERT_DOUBLE_WITHIN(0.001, 655.35, conf.get_stw_paddle_adjustment());
-    conf.save_sea_temp_adjustment(-5.0);
-    TEST_ASSERT_DOUBLE_WITHIN(0.001, 0.0, conf.get_sea_temp_adjustment());
+    conf.save_sea_temp_offset(-1.0e6); // int16 x100
+    TEST_ASSERT_DOUBLE_WITHIN(0.001, -327.68, conf.get_sea_temp_offset());
     conf.save_sea_temp_alpha(9.99);
     TEST_ASSERT_DOUBLE_WITHIN(0.001, 2.55, conf.get_sea_temp_alpha());
     conf.save_sea_temp_alpha(NAN);
@@ -925,9 +955,11 @@ RUN_TEST(test_command_H_accepts_max_hours);
     RUN_TEST(test_command_lowercase_t_empty_string);
 
     // Command 'w' Tests
-    RUN_TEST(test_command_lowercase_w_sea_temp_adjustment);
-    RUN_TEST(test_command_lowercase_w_zero_rejected);
-    RUN_TEST(test_command_lowercase_w_negative_rejected);
+    RUN_TEST(test_command_lowercase_w_sea_temp_offset);
+    RUN_TEST(test_command_lowercase_w_negative_offset);
+    RUN_TEST(test_command_lowercase_w_zero_clears_offset);
+    RUN_TEST(test_command_lowercase_w_limits);
+    RUN_TEST(test_command_lowercase_w_invalid_rejected);
 
     // Command 'x' Tests
     RUN_TEST(test_command_lowercase_x_sea_temp_alpha);

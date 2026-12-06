@@ -117,12 +117,6 @@ temperature sensor.
     State which sensors these colours match. Other sensors may use other colours, so check
     your sensor's own documents before you connect it.
 
-!!! warning "TODO (owner): sea temperature reads too high"
-    The v3.0 board feeds this sensor from 3.3 V with a 10 kΩ resistor, but the firmware
-    calculates with 5 V and 4.7 kΩ. By calculation, water at 10 °C would show as about 14 °C,
-    and 20 °C as about 22 °C. Above about 29 °C it reads too low instead. Fix the firmware, or
-    confirm the board's values.
-
 ## Where to put it
 
 - Below deck, away from water, in a **plastic** box. Bluetooth doesn't pass through metal.

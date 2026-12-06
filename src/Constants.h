@@ -51,7 +51,8 @@
 #define STW_PADDLE_ADJUSTMENT_SCALE 100.0
 #define STW_PADDLE_ALPHA_SCALE 100.0
 #define SEA_TEMP_ALPHA_SCALE 100.0
-#define SEA_TEMP_ADJUSTMENT_SCALE 100.0
+#define SEA_TEMP_OFFSET_SCALE 100.0 // sea temp offset stored in hundredths of a degree C
+#define SEA_TEMP_OFFSET_MAX 10.0    // accepted sea temp offset range: -10..+10 degrees C
 
 #define STW_TABLE_MAX_POINTS 5     // max points in the STW paddle calibration table
 #define STW_TABLE_SCALE 100.0      // table values are stored x100 (uint16)
@@ -77,7 +78,7 @@
 #define DEFAULT_RPM_ADJUSTMENT 1.00
 #define DEFAULT_STW_PADDLE_ALPHA 1.00
 #define DEFAULT_SEA_TEMP_ALPHA 1.00
-#define DEFAULT_SEA_TEMP_ADJUSTMENT 1.00
+#define DEFAULT_SEA_TEMP_OFFSET 0.0
 #define DEFAULT_STW_PADDLE_ADJUSTMENT 1.00
 #define DEFAULT_N2K_SOURCE 22
 

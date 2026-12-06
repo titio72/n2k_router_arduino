@@ -19,7 +19,7 @@ static const char COMMAND_TACHOMETER_CALIBRATION = 'T';
 static const char COMMAND_TACHOMETER_ADJUSTMENT = 't';
 static const char COMMAND_STW_PADDLE_ADJUSTMENT = 's';
 static const char COMMAND_STW_PADDLE_ALPHA = 'a';
-static const char COMMAND_SEA_TEMP_ADJUSTMENT = 'w';
+static const char COMMAND_SEA_TEMP_OFFSET = 'w';
 static const char COMMAND_SEA_TEMP_ALPHA = 'x';
 static const char COMMAND_HEARTBEAT = 'h';
 static const char COMMAND_RESET = 'R';
@@ -162,14 +162,18 @@ public:
             }
         }
         break;
-        case COMMAND_SEA_TEMP_ADJUSTMENT: // sea temp adjustment
+        case COMMAND_SEA_TEMP_OFFSET: // sea temp offset, signed hundredths of a degree C
         {
-            Log::tracex(CMD_LOG_TAG, "Command sea temp adjustment", "w {%s}", command_value);
-            int adj = atoi(command_value);
-            if (adj > 0)
+            Log::tracex(CMD_LOG_TAG, "Command sea temp offset", "w {%s}", command_value);
+            char *end = nullptr;
+            long offset100 = strtol(command_value, &end, 10);
+            const long max100 = (long)(SEA_TEMP_OFFSET_MAX * SEA_TEMP_OFFSET_SCALE);
+            if (end == command_value || *end != '\0' || offset100 < -max100 || offset100 > max100)
             {
-                conf.save_sea_temp_adjustment(adj / SEA_TEMP_ADJUSTMENT_SCALE);
+                Log::tracex(CMD_LOG_TAG, "Error command sea temp offset - invalid value");
+                break;
             }
+            conf.save_sea_temp_offset(offset100 / SEA_TEMP_OFFSET_SCALE);
         }
         break;
         case COMMAND_SEA_TEMP_ALPHA: // sea temp alpha

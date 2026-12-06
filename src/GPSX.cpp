@@ -273,7 +273,9 @@ bool GPSX::connectSerial()
 
         Log::tracex(GPS_LOG_TAG, "Enabling", "Found at {%d} baud, switching to {%d}", speed, GPS_SERIAL_SPEED);
         myGNSS.setSerialRate(GPS_SERIAL_SPEED);
-        myGNSS.saveConfiguration(); // Save the new baud rate to flash and BBR
+#if (GPS_UBLOX_LIB != 3)
+        myGNSS.saveConfiguration(); // Save the new baud rate to flash and BBR (v3 setters already write RAM+BBR)
+#endif
         myGNSS.end();
         serial_port->end();
         serial_port->begin(GPS_SERIAL_SPEED, SERIAL_8N1, rx_pin, tx_pin);
@@ -290,10 +292,16 @@ bool GPSX::connectSerial()
 
 // Sets one constellation on/off; returns true if the module had to be changed.
 // Checking first avoids a GNSS restart (and a flash write) on every boot.
-static bool set_gnss(SFE_UBLOX_GNSS &gnss, sfe_ublox_gnss_ids_e id, bool on)
+static bool set_gnss(GNSSDevice &gnss, sfe_ublox_gnss_ids_e id, bool on)
 {
+#if (GPS_UBLOX_LIB == 3)
+    bool current = false;
+    if (gnss.isGNSSenabled(id, &current) && current == on) // a failed read (VALGET NAK) falls through to the write
+        return false;
+#else
     if (gnss.isGNSSenabled(id) == on)
         return false;
+#endif
     return gnss.enableGNSS(on, id);
 }
 
@@ -303,6 +311,9 @@ static bool set_gnss(SFE_UBLOX_GNSS &gnss, sfe_ublox_gnss_ids_e id, bool on)
  * are CDMA on L1 (no inter-frequency bias) and BeiDou/GLONASS add little over the Mediterranean.
  * SBAS (EGNOS) and QZSS are augmentations, not extra constellations: left as they are.
  * DYN_MODEL_SEA assumes zero vertical velocity at sea level, which tightens position and SOG/COG.
+ * With the v3 library (M10) every setter writes the RAM and BBR layers (CFG-VALSET), so no saveConfiguration():
+ * the settings survive a power cycle as long as the module's backup supply (V_BCKP) is kept up, as an M10 has no
+ * flash; without it the module boots on its defaults and this runs again on each enable().
  */
 void GPSX::configureGNSS()
 {
@@ -314,10 +325,33 @@ void GPSX::configureGNSS()
     if (changed)
     {
         Log::tracex(GPS_LOG_TAG, "Enabling", "Constellations changed: GPS+Galileo");
+#if (GPS_UBLOX_LIB != 3)
         myGNSS.saveConfiguration(); // survive a power cycle
+#endif
         delay(1000);                // the module restarts its GNSS engine after a CFG-GNSS change
     }
     myGNSS.setDynamicModel(DYN_MODEL_SEA);
+}
+
+/**
+ * Logs what the module is (UBX-MON-VER), once per enable: a blocking poll of a few tens of ms, never in loop().
+ * v2 only parses PROTVER: 15-23 = M8, 27-33 = M9/F9, 34+ = M10 (which needs GPS_UBLOX_LIB=3).
+ */
+void GPSX::logModuleInfo()
+{
+#if (GPS_UBLOX_LIB == 3)
+    if (myGNSS.getModuleInfo())
+        Log::tracex(GPS_LOG_TAG, "Enabling", "Module {%s} FW {%s %d.%02d} PROTVER {%d.%02d}",
+                    myGNSS.getModuleName(), myGNSS.getFirmwareType(),
+                    myGNSS.getFirmwareVersionHigh(), myGNSS.getFirmwareVersionLow(),
+                    myGNSS.getProtocolVersionHigh(), myGNSS.getProtocolVersionLow());
+#else
+    if (myGNSS.getProtocolVersion())
+        Log::tracex(GPS_LOG_TAG, "Enabling", "Module PROTVER {%d.%02d}",
+                    myGNSS.getProtocolVersionHigh(), myGNSS.getProtocolVersionLow());
+#endif
+    else
+        Log::tracex(GPS_LOG_TAG, "Enabling", "Module info not available");
 }
 
 // Sets NAVIGATION_DATA_FREQUENCY and logs what the module accepted (it may NAK or cap the rate)
@@ -339,6 +373,7 @@ void GPSX::enable(Context &ctx)
             bool _enabled = myGNSS.begin(wire, 0x42, 1100U, false);
             if (_enabled)
             {
+                logModuleInfo();
                 configureGNSS();
                 myGNSS.setI2COutput(COM_TYPE_UBX); // Set the I2C port to output UBX only (turn off NMEA noise)
                 setNavigationRate();
@@ -358,9 +393,12 @@ void GPSX::enable(Context &ctx)
 
             if (_enabled)
             {
+                logModuleInfo();
                 configureGNSS();
+#if (GPS_UBLOX_LIB != 3)
                 myGNSS.setUART2Output(COM_TYPE_UBX); // Set the port to output UBX only (turn off NMEA noise)
-                myGNSS.setUART1Output(COM_TYPE_UBX); // Set the port to output UBX only (turn off NMEA noise)
+#endif
+                myGNSS.setUART1Output(COM_TYPE_UBX); // Set the port to output UBX only (turn off NMEA noise); an M10 has no UART2
                 setNavigationRate();
                 myGNSS.setAutoPVT(true);
                 myGNSS.setAutoDOP(true);     // cached, read at 1 Hz without polling (a poll blocks the loop and loses PVT epochs)

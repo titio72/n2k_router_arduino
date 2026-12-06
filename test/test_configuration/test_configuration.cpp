@@ -728,6 +728,43 @@ public:
     virtual bool load_configuration(Conf &c) override { c = Conf(); return true; }
 };
 
+// A v6 Conf had the same layout, but the sea temp field held a x100 factor (100 = 1.0).
+class V6ConfigurationPersistence : public ConfigurationPersistence
+{
+public:
+    Conf saved;
+    int saves = 0;
+    virtual bool init_persistence() override { return true; }
+    virtual bool save_configuration(const Conf &c) override { saved = c; saves++; return true; }
+    virtual bool load_configuration(Conf &c) override
+    {
+        c = Conf();
+        c.conf_version = 0x06;
+        c.sea_temp_offset = 100; // was factor 1.00
+        c.battery_capacity_Ah = 123;
+        return true;
+    }
+};
+
+void test_configuration_migrates_v6_sea_temp_factor_to_zero_offset(void)
+{
+    V6ConfigurationPersistence p;
+    Configuration conf(&p);
+    TEST_ASSERT_EQUAL_INT(CONFIG_RES_OK, conf.init());
+    TEST_ASSERT_DOUBLE_WITHIN(0.001, 0.0, conf.get_sea_temp_offset());
+    TEST_ASSERT_EQUAL_UINT16(123, conf.get_batter_capacity()); // other settings kept
+    TEST_ASSERT_EQUAL_INT(1, p.saves);
+    TEST_ASSERT_EQUAL_UINT8(CONF_VERSION, p.saved.conf_version);
+    TEST_ASSERT_EQUAL_INT16(0, p.saved.sea_temp_offset);
+}
+
+void test_configuration_sea_temp_offset_defaults_to_zero(void)
+{
+    Configuration conf;
+    conf.init();
+    TEST_ASSERT_DOUBLE_WITHIN(0.001, 0.0, conf.get_sea_temp_offset());
+}
+
 void test_ble_passkey_loads_stored_value(void)
 {
     OkConfigurationPersistence ok;
@@ -939,6 +976,8 @@ void run_configuration_tests(void)
     RUN_TEST(test_configuration_ble_passkey_defaults_to_zero_without_persisted_value);
 
     // BLE passkey persistence
+    RUN_TEST(test_configuration_migrates_v6_sea_temp_factor_to_zero_offset);
+    RUN_TEST(test_configuration_sea_temp_offset_defaults_to_zero);
     RUN_TEST(test_ble_passkey_loads_stored_value);
     RUN_TEST(test_ble_passkey_save_goes_to_persistence);
     RUN_TEST(test_ble_passkey_persistence_failure_is_non_fatal);

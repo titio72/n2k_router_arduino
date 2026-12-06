@@ -5,8 +5,21 @@
 
 #include "Utils.h"
 #include "Agents.hpp"
+// GPS_UBLOX_LIB selects the SparkFun library (see platformio.ini): 2 = v2, legacy UBX-CFG messages (M8);
+// 3 = v3, CFG-VALSET configuration interface (M10, which no longer accepts the legacy UBX-CFG messages)
+#ifndef GPS_UBLOX_LIB
+#define GPS_UBLOX_LIB 2
+#endif
+#if (GPS_UBLOX_LIB == 3)
+#include <SparkFun_u-blox_GNSS_v3.h>
+// v3 has one class per bus and SFE_UBLOX_GNSS is the I2C-only one: GPSX picks I2C or serial at runtime, so it needs
+// the all-buses class. (With SFE_UBLOX_GNSS, begin(HardwareSerial&) still compiles, through operator bool, as an
+// I2C begin at address 1 on an uninitialized Wire.)
+typedef SFE_UBLOX_GNSS_SUPER GNSSDevice;
+#else
 #include <SparkFun_u-blox_GNSS_Arduino_Library.h>
-//#include <SparkFun_u-blox_GNSS_v3.h>
+typedef SFE_UBLOX_GNSS GNSSDevice;
+#endif
 
 #ifndef GPS_RX_PIN
 #define GPS_RX_PIN 17 // Default RX pin for GPS
@@ -39,7 +52,7 @@ private:
     int rx_pin;
     int tx_pin;
     TaskHandle_t GNSS_Task;
-    SFE_UBLOX_GNSS myGNSS;
+    GNSSDevice myGNSS;
 
     GPSData data;
 
@@ -50,6 +63,7 @@ private:
     bool connectSerial();
     void configureGNSS();
     void setNavigationRate();
+    void logModuleInfo();
 };
 #endif
 

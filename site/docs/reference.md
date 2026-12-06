@@ -38,7 +38,7 @@ Only for people writing their own tools. Send the letter, then the value.
 | `t` | Set RPM correction | Hundredths: 100 means 1.00 |
 | `s` | Set paddle correction | Hundredths |
 | `a` | Set paddle smoothing | 1 to 100 |
-| `w` | Set water temperature correction | Hundredths |
+| `w` | Set water temperature offset | Hundredths of a °C, -1000 to 1000 (`-60` means -0.60 °C) |
 | `x` | Set water temperature smoothing | 1 to 100 |
 | `U` | Add or replace a speed table point | `log,true` in knots |
 | `D` | Delete a speed table point | Log speed in knots |

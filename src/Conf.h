@@ -6,7 +6,8 @@
 #include <string>
 #include "StwCalibration.h"
 
-#define CONF_VERSION 0x06
+#define CONF_VERSION 0x07
+#define CONF_VERSION_SEA_TEMP_FACTOR 0x06 // last layout with a sea temp factor instead of an offset (migrated in place)
 
 #define SVC_ACCESSOR_H(name)         \
     bool is_##name() const;          \
@@ -67,7 +68,7 @@ struct Conf
   N2KServices services;
 
   uint8_t sea_temp_alpha = DEFAULT_SEA_TEMP_ALPHA * SEA_TEMP_ALPHA_SCALE;
-  uint16_t sea_temp_adjustment = DEFAULT_SEA_TEMP_ADJUSTMENT * SEA_TEMP_ADJUSTMENT_SCALE;
+  int16_t sea_temp_offset = DEFAULT_SEA_TEMP_OFFSET * SEA_TEMP_OFFSET_SCALE; // degrees C x100, added to the reading
   uint8_t stw_paddle_alpha = DEFAULT_STW_PADDLE_ALPHA * STW_PADDLE_ALPHA_SCALE;
   uint16_t stw_paddle_adjustment = DEFAULT_STW_PADDLE_ADJUSTMENT * STW_PADDLE_ADJUSTMENT_SCALE;
 
@@ -134,7 +135,7 @@ public:
 
   virtual double get_sea_temp_alpha() const;
   virtual double get_stw_paddle_alpha() const;
-  virtual double get_sea_temp_adjustment() const;
+  virtual double get_sea_temp_offset() const;
   virtual double get_stw_paddle_adjustment() const;
   virtual double get_rpm_adjustment() const;
   virtual const char *get_device_name() const;
@@ -168,7 +169,7 @@ public:
 
   virtual bool save_sea_temp_alpha(double a);
   virtual bool save_stw_paddle_alpha(double a);
-  virtual bool save_sea_temp_adjustment(double a);
+  virtual bool save_sea_temp_offset(double offset_c);
   virtual bool save_stw_paddle_adjustment(double a);
   virtual bool save_rpm_adjustment(double d);
   virtual bool save_device_name(const char *name);
@@ -283,10 +284,10 @@ public:
     return Configuration::save_stw_paddle_alpha(a);
   }
 
-  virtual bool save_sea_temp_adjustment(double a) override
+  virtual bool save_sea_temp_offset(double offset_c) override
   {
-    save_sea_temp_adjustment_calls++;
-    return Configuration::save_sea_temp_adjustment(a);
+    save_sea_temp_offset_calls++;
+    return Configuration::save_sea_temp_offset(offset_c);
   }
 
   virtual bool save_stw_paddle_adjustment(double a) override
@@ -327,7 +328,7 @@ public:
   int save_battery_capacity_calls = 0;
   int save_sea_temp_alpha_calls = 0;
   int save_stw_paddle_alpha_calls = 0;
-  int save_sea_temp_adjustment_calls = 0;
+  int save_sea_temp_offset_calls = 0;
   int save_stw_paddle_adjustment_calls = 0;
   int save_ble_passkey_calls = 0;
   int save_stw_table_point_calls = 0;
@@ -344,7 +345,7 @@ public:
     save_battery_capacity_calls = 0;
     save_sea_temp_alpha_calls = 0;
     save_stw_paddle_alpha_calls = 0;
-    save_sea_temp_adjustment_calls = 0;
+    save_sea_temp_offset_calls = 0;
     save_stw_paddle_adjustment_calls = 0;
     save_ble_passkey_calls = 0;
     save_stw_table_point_calls = 0;
